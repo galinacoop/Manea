@@ -7,6 +7,7 @@ import "@fontsource/figtree/700.css";
 import "./demo.css";
 import "./meteo.css";
 import "./pro.css";
+import "./visuel3d.css";
 import "./ancien.css";
 import { supabase } from "./supabase.js";
 import { ecranNouveauMotDePasse } from "./connexion.js";
