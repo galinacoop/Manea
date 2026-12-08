@@ -32,3 +32,17 @@
 .v3-leg span{display:inline-flex;align-items:center;gap:5px}
 .v3-leg i{width:9px;height:9px;border-radius:2px;display:inline-block}
 .v3-leg .l-ac i{background:#818cf8}.v3-leg .l-ec i{background:#38bdf8}.v3-leg .l-av i{background:#4b5577}
+.v3-row{margin-bottom:14px}
+.v3-row .v3-card{margin-bottom:0}
+.v3-aide{display:block;font-size:12.5px;margin:-4px 0 10px}
+.v3-lab b{display:flex;align-items:center;gap:6px}
+.v3-lab b i{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
+.v3-lab.et{padding:2px 6px;border-color:rgb(56 189 248/.45)}
+.v3-lab.et b{font-weight:500;font-size:11px}
+.v3-lab.et small{display:none}
+.v3-km{position:absolute;left:0;top:0;margin-top:-8px;font-size:11px;color:#cfe3ff;opacity:.8;transition:opacity .25s;white-space:nowrap}
+.v3-leg.bas{top:auto;bottom:12px;right:auto;left:12px;justify-content:flex-start;max-width:calc(100% - 24px)}
+.v3-leg i{border-radius:50%}
+.v3-liste i.tl{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:0}
+.tl.eglise{background:#f59e0b}.tl.cimetiere{background:#10b981}.tl.crematorium{background:#f97316}.tl.salle{background:#a855f7}.tl.autre{background:#0ea5e9}
+@media (max-width:900px){.v3-row{grid-template-columns:minmax(0,1fr)}}
