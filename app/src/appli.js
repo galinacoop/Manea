@@ -243,6 +243,7 @@ const accueil=()=>{
     ${meteoCard()}
     <section class="card"><h2>Conformité de l'agence</h2><div class="gauge">${gauge(sc)}<div><span class="gn"><span data-count="${sc}">${sc}</span> %</span><p>${esc(why)}${D.ech.length?'':' Échéances obligatoires : à ajouter à la prochaine étape.'}</p><button type="button" class="link" data-go="echeances">Améliorer le score</button></div></div></section>
   </div>
+  <section class="card v3-card"><h2>Vue d'ensemble</h2><div id="v3-slot"></div></section>
   <div class="cols">
     <section class="card"><h2>Prochains départs</h2>${nextDeps().map(depRow2).join('')||'<p class="empty">Aucun départ prévu.</p>'}<button type="button" class="link" data-go="carte">Voir la carte</button></section>
     <section class="card"><h2>Points de vigilance${cf.length?`<span class="badge">${cf.length}</span>`:''}</h2>${cf.map(vigRow).join('')||'<p class="empty">Aucun conflit détecté dans le planning.</p>'}<button type="button" class="link" data-go="planning">Voir l'emploi du temps</button></section>
@@ -519,6 +520,30 @@ const meteoCard=()=>{if(!VILLE)return'';const M=METEO;
   <div class="mhs">${hrs}</div>
   <p class="mute small">Open-Meteo (Météo-France) · météo de chaque lieu dans « Prochains départs »</p></section>`};
 setInterval(()=>{if(UI.user&&!document.hidden)chargerMeteo()},18e5);
+
+/* Vue 3D de l'accueil : globe des lieux du jour + arbre d'activité (module chargé à la demande) */
+const V3={el:null,inst:null,mode:'globe',charge:false};
+const v3Donnees=async()=>{
+  const S=allSteps().filter(s=>s.lieu&&s.day!=null&&(s.day===0||s.day===1)).sort((a,b)=>(a.day-b.day)||(a.h||'99').localeCompare(b.h||'99'));
+  const nx=S.find(s=>!s.done&&s.h&&+atD(s.day,s.h)>Date.now()-15*6e4);
+  const lieux=[];for(const s of S){const c=communeDe(s.lieu)||'';lieux.push({lieu:s.lieu,quand:`${dayLabel(s.day)}${s.h?' · '+s.h:''} · ${lab(s)} ${sur(s.dos.n)}`,fait:s.done,prochain:s===nx,geo:c?await geocode(c):null})}
+  const dossiers=D.dos.map(d=>{const p=prog(d),und=d.s.filter(s=>!s.done).sort((a,b)=>((a.day??99)-(b.day??99))||(a.h||'99').localeCompare(b.h||'99'))[0];
+    return {titre:d.n,sous:`${p} % · ${d.ty}`,etat:p===100||p>0?'fait':'avenir',dossier:d.id,etapes:d.s.map(s=>({titre:s.t,sous:`${sur(d.n)} · ${dayLabel(s.day)}${s.h?' à '+s.h:''} · ${whoTxt(s.w)}`,etat:s.done?'fait':s===und?'encours':'avenir'}))}});
+  return {agence:{nom:AGENCE.replace(/\s*\(test\)/,''),geo:VILLE?await geocode(VILLE):null},lieux,arbre:{titre:'Agence',sous:`${D.dos.length} dossier${D.dos.length>1?'s':''}`,dossiers}}};
+const v3Liste=()=>{const S=allSteps().filter(s=>s.lieu&&s.day!=null&&(s.day===0||s.day===1)).sort((a,b)=>(a.day-b.day)||(a.h||'99').localeCompare(b.h||'99'));
+  return S.length?`<ul>${S.map(s=>`<li class="${s.done?'fait':''}"><b>${dayLabel(s.day)}${s.h?' · '+s.h:''}</b> ${esc(lab(s))} ${esc(sur(s.dos.n))} · ${esc(s.lieu)}</li>`).join('')}</ul>`:'<p class="empty">Aucun lieu prévu aujourd\'hui ni demain.</p>'};
+const v3Maj=()=>{if(!V3.el)return;V3.el.querySelector('.v3-liste').innerHTML=`<h3>Lieux d'aujourd'hui et demain</h3>${v3Liste()}`;if(V3.inst)v3Donnees().then(d=>V3.inst&&V3.inst.maj(d)).catch(()=>{})};
+const placer3d=()=>{const slot=$('#v3-slot');if(!slot)return;
+  if(!V3.el){const e=document.createElement('div');e.className='v3';
+    e.innerHTML=`<div class="v3-top"><div class="seg" role="group" aria-label="Choisir la vue 3D"><button type="button" data-v3="globe" aria-pressed="true">Lieux du jour</button><button type="button" data-v3="arbre" aria-pressed="false">Arbre d'activité</button></div><small class="mute v3-aide">Fais glisser pour tourner, pince ou molette pour zoomer.</small></div>
+    <div class="v3-zone"><div class="v3-labels" aria-hidden="true"></div><div class="v3-info" hidden></div><p class="v3-wait">Chargement de la vue 3D…</p></div><div class="v3-liste"></div>`;
+    e.addEventListener('click',ev=>{const b=ev.target.closest('[data-v3]');if(!b)return;V3.mode=b.dataset.v3;e.querySelectorAll('[data-v3]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));V3.inst&&V3.inst.mode(V3.mode)});
+    V3.el=e;
+    new IntersectionObserver((es,ob)=>{if(!es[0].isIntersecting||V3.charge)return;V3.charge=true;ob.disconnect();
+      import('./visuel3d.js').then(m=>{const z=e.querySelector('.v3-zone');V3.inst=m.creer(e,{onOuvrir:id=>{UI.open=id;UI.tab='dossiers';render();window.scrollTo(0,0)}});
+        z.querySelector('.v3-wait').remove();if(!V3.inst){z.classList.add('sans');e.classList.add('sans');z.insertAdjacentHTML('beforeend','<p class="v3-wait">La vue 3D n\'est pas disponible sur cet appareil. Les lieux sont listés ci-dessous.</p>');return}
+        if(V3.mode!=='globe')V3.inst.mode(V3.mode);v3Maj()}).catch(()=>{const w=e.querySelector('.v3-wait');if(w)w.textContent='Vue 3D indisponible pour le moment.'})},{rootMargin:'200px'}).observe(e)}
+  slot.replaceWith(V3.el);v3Maj()};
 
 /* Journal d'activité horodaté */
 const NET={off:false,sim:false,q:0};
@@ -813,6 +838,7 @@ const render=()=>{
   const nr=rdvList().filter(s=>!s.done&&s.day!=null&&s.day>=0).length;
   if(!VIEWS[UI.tab])UI.tab='accueil';
   app.innerHTML=UI.view==='employe'?employe():pc?VIEWS[UI.tab]():`<nav class="tabs" aria-label="Sections">${TABS.map(([k,t])=>`<button type="button" data-go="${k}"${UI.tab===k?' aria-current="page"':''}>${t}${k==='echeances'&&n?`<span class="badge">${n}</span>`:''}${k==='rdv'&&nr?`<span class="badge" style="background:var(--brand);color:var(--on)">${nr}</span>`:''}</button>`).join('')}</nav>${VIEWS[UI.tab]()}`;
+  placer3d();
   const ak=UI.view+UI.tab+UI.emp;if(ak!==LASTAK){LASTAK=ak;app.classList.add('anim');countUp()}else app.classList.remove('anim');
   nBadge();offUI();footUI();saveD();
   if(RO){RO.disconnect();RO=null}
