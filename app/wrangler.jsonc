@@ -1,0 +1,10 @@
+// Mise en ligne de Manea sur Cloudflare (Workers, fichiers statiques).
+// Cloudflare lance `npm run build` puis `npx wrangler deploy` dans le dossier app/.
+{
+  "name": "manea",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
