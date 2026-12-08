@@ -59,7 +59,7 @@ const playOk=()=>{if(PREF.sound===false)return;const ac=audio();if(!ac)return;tr
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stage=s=>{document.body.dataset.stage=s};
 /* Fond 3D de la connexion : une nappe de points qui ondule et tourne lentement */
-(()=>{const cv=$('#lbg');if(!cv)return;const cx=cv.getContext('2d');if(!cx)return;
+(()=>{const cv=$('#lbg');if(!cv||getComputedStyle(cv).display==='none')return;const cx=cv.getContext('2d');if(!cx)return;
   const N=44,E=1.7;let w=0,h=0,raf=0,t0=performance.now();
   const size=()=>{const r=Math.min(devicePixelRatio||1,2);w=cv.clientWidth;h=cv.clientHeight;cv.width=Math.round(w*r);cv.height=Math.round(h*r);cx.setTransform(r,0,0,r,0,0)};
   const dark=()=>{const m=getComputedStyle(document.body).backgroundColor.match(/\d+/g);if(!m)return false;return (+m[0]*.3+ +m[1]*.59+ +m[2]*.11)<110};
@@ -159,7 +159,7 @@ const GREET={
 };
 const period=h=>h<5?'night':h<7?'early':h<12?'morning':h<14?'noon':h<18?'aft':h<22?'eve':'night';
 const GC={};
-const greet=id=>{const p=period(new Date().getHours()),k=id+p;if(!GC[k]){const a=GREET[p];GC[k]=a[Math.floor(Math.random()*a.length)]}return GC[k].replace('{n}',esc(first(id)))};
+const greet=id=>`${new Date().getHours()>=18?'Bonsoir':'Bonjour'}, ${esc(first(id))}`;
 
 const who=id=>STAFF.find(s=>s.id===id)||{id,n:'Ancien compte',r:'',boss:false};
 const first=id=>who(id).n.split(' ')[0];
@@ -232,16 +232,16 @@ const accueil=()=>{
     ${B('dossiers','plus','Créer un dossier')}</div></section>`:'';
   return `<div class="hello"><h1>${greet(UI.user)}</h1><p class="mute">${cap(fd(0,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</p></div>
   ${beg}
-  ${meteoCard()}
-  <div class="cols">
-    <section class="card"><h2>Le résumé du jour</h2><div class="sum">${ICON.sparkle}<p>${esc(resume(null))}</p></div></section>
-    <section class="card"><h2>Conformité de l'agence</h2><div class="gauge">${gauge(sc)}<div><span class="gn"><span data-count="${sc}">${sc}</span> %</span><p>${esc(why)}${D.ech.length?'':' Échéances obligatoires : à ajouter à la prochaine étape.'}</p><button type="button" class="link" data-go="echeances">Améliorer le score</button></div></div></section>
-  </div>
   <div class="kpis">
     <div class="kpi late"><b data-count="${late}">${late}</b><span>échéance${late>1?'s':''} dépassée${late>1?'s':''}</span></div>
     <div class="kpi soon"><b data-count="${soon}">${soon}</b><span>à traiter sous 30 jours</span></div>
     <div class="kpi"><b data-count="${cur}">${cur}</b><span>dossier${cur>1?'s':''} en cours</span></div>
     <div class="kpi"><b data-count="${td}" data-suf="/${today.length}">${td}/${today.length}</b><span>étapes faites aujourd'hui</span></div>
+  </div>
+  <div class="cols c3">
+    <section class="card"><h2>Le résumé du jour</h2><div class="sum">${ICON.sparkle}<p>${esc(resume(null))}</p></div></section>
+    ${meteoCard()}
+    <section class="card"><h2>Conformité de l'agence</h2><div class="gauge">${gauge(sc)}<div><span class="gn"><span data-count="${sc}">${sc}</span> %</span><p>${esc(why)}${D.ech.length?'':' Échéances obligatoires : à ajouter à la prochaine étape.'}</p><button type="button" class="link" data-go="echeances">Améliorer le score</button></div></div></section>
   </div>
   <div class="cols">
     <section class="card"><h2>Prochains départs</h2>${nextDeps().map(depRow2).join('')||'<p class="empty">Aucun départ prévu.</p>'}<button type="button" class="link" data-go="carte">Voir la carte</button></section>
@@ -510,15 +510,14 @@ const wxChip=(n,h,lieu)=>{if(n==null)return'';const a=h?wxAt(n,h,lieu):null;let 
   if(a){lib=a.lib;t=a.t;p=a.p;raf=a.raf}else{const w=wxOf(n);if(!w)return'';lib=[w[0],w[1]];t=w[2];p=w[3];raf=w[5]}
   const c=conseils(p,raf,t),r=p>=50||raf>=50;return `<span class="wx${r?' rain':''}">${ICON[lib[1]]}${lib[0]} · ${t} °C${p?` · pluie ${p} %`:''}${c.length?' · '+c.join(' · '):''}</span>`};
 const meteoCard=()=>{if(!VILLE)return'';const M=METEO;
-  if(!M||!M.current)return `<section class="card meteo" style="margin-bottom:16px"><h2>Météo du jour · ${esc(VILLE)}</h2><p class="empty">Chargement de la météo…</p></section>`;
+  if(!M||!M.current)return `<section class="card meteo"><h2>Météo du jour · ${esc(VILLE)}</h2><p class="empty">Chargement de la météo…</p></section>`;
   const cu=M.current,l=WXC(cu.weather_code),w=wxOf(0)||[l[0],l[1],'','',''],c=conseils(w[3],w[5],w[2]);
   const hrs=[8,10,12,14,16,18].map(h=>{const a=wxAt(0,h+':00');return a?`<div class="mh${a.p>=50?' rain':''}"><small>${h} h</small>${ICON[a.lib[1]]}<b>${a.t}°</b><small>${a.p?a.p+' %':'–'}</small></div>`:''}).join('');
   const cer=allSteps().filter(s=>s.day===0&&s.h&&!s.done).sort((a,b)=>a.h.localeCompare(b.h)).map(s=>{const a=wxAt(0,s.h,s.lieu);return a?`<div class="mc"><b>${s.h}</b><span>${esc(lab(s))} ${esc(sur(s.dos.n))}${s.lieu?' · '+esc(s.lieu):''}</span>${wxChip(0,s.h,s.lieu)}</div>`:''}).join('');
-  return `<section class="card meteo" style="margin-bottom:16px"><h2>Météo du jour · ${esc(M.lieu||VILLE)}</h2>
-  <div class="mnow">${ICON[l[1]]}<div><span class="mt">${Math.round(cu.temperature_2m)} °C</span><p>${esc(l[0])} · min ${w[4]}° · max ${w[2]}° · pluie ${w[3]} % · vent ${Math.round(cu.wind_speed_10m)} km/h</p>${c.length?`<p class="mcons">${ICON.sparkle}${esc(cap(c.join(' · ')))}</p>`:''}</div></div>
+  return `<section class="card meteo"><h2>Météo du jour · ${esc(M.lieu||VILLE)}</h2>
+  <div class="mnow">${ICON[l[1]]}<div><span class="mt">${Math.round(cu.temperature_2m)} °C</span><p>${esc(l[0])} · ${w[4]}° / ${w[2]}°</p><p>Pluie ${w[3]} % · vent ${Math.round(cu.wind_speed_10m)} km/h</p>${c.length?`<p class="mcons">${ICON.sparkle}${esc(cap(c.join(' · ')))}</p>`:''}</div></div>
   <div class="mhs">${hrs}</div>
-  ${cer?`<h3 class="mst">Sur les lieux d'aujourd'hui</h3>${cer}`:''}
-  <p class="mute small">Prévisions Open-Meteo (Météo-France), mises à jour toutes les 30 min.</p></section>`};
+  <p class="mute small">Open-Meteo (Météo-France) · météo de chaque lieu dans « Prochains départs »</p></section>`};
 setInterval(()=>{if(UI.user&&!document.hidden)chargerMeteo()},18e5);
 
 /* Journal d'activité horodaté */
@@ -793,7 +792,7 @@ const swEnd=()=>{if(!SW)return;const s=SW;SW=null;s.row.classList.remove('drag',
 document.addEventListener('pointerup',swEnd);document.addEventListener('pointercancel',swEnd);
 
 /* ===================== Chiffres animés ===================== */
-const countUp=()=>{if(RM)return;app.querySelectorAll('[data-count]').forEach(el=>{const to=+el.dataset.count,suf=el.dataset.suf||'',t0=performance.now();if(!to)return;el.textContent='0'+suf;
+const countUp=()=>{return;app.querySelectorAll('[data-count]').forEach(el=>{const to=+el.dataset.count,suf=el.dataset.suf||'',t0=performance.now();if(!to)return;el.textContent='0'+suf;
   const f=t=>{const p=Math.min(1,(t-t0)/900),e=1-Math.pow(1-p,3);el.textContent=Math.round(to*e)+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})};
 let LASTAK='';
 
