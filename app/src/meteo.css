@@ -1,0 +1,19 @@
+/* Météo du jour (accueil), dans le style de la démo */
+.meteo .mnow{display:flex;gap:14px;align-items:center}
+.meteo .mnow>svg{width:52px;height:52px;flex:none;color:var(--cyan)}
+.meteo .mt{font-family:Outfit,sans-serif;font-weight:700;font-size:34px;line-height:1}
+.meteo .mnow p{margin:4px 0 0;color:var(--mute)}
+.meteo .mcons{display:flex;gap:6px;align-items:center;color:var(--brand)!important;font-weight:600}
+.meteo .mcons svg{width:16px;height:16px;flex:none}
+.meteo .mhs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0 4px}
+.meteo .mh{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;background:var(--panel)}
+.meteo .mh svg{width:20px;height:20px}
+.meteo .mh small{color:var(--mute);font-size:12px}
+.meteo .mh.rain{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.meteo .mh.rain small:last-child{color:var(--brand);font-weight:600}
+.meteo .mst{font-size:15px;margin:14px 0 2px}
+.meteo .mc{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
+.meteo .mc>b{min-width:44px}
+.meteo .mc .wx{flex-basis:100%}
+.meteo .small{margin:10px 0 0}
+.alert b svg{width:17px;height:17px;vertical-align:-3px}
