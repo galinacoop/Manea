@@ -1,0 +1,131 @@
+/* Thème « pro » : sobre, lisible, style logiciel métier.
+   Chargé après demo.css : ne change que l'apparence, pas la structure.
+   Base : style Minimalism/Swiss (UI UX Pro Max), neutres ardoise, indigo Manea en accent seulement. */
+:root{
+  --bg:light-dark(#ffffff,#111827);
+  --page:light-dark(#f6f7f9,#0b0f19);
+  --panel:light-dark(#f1f3f6,#1a2130);
+  --line:light-dark(#e3e6eb,#273042);
+  --ink:light-dark(#111827,#e8ebf0);
+  --mute:light-dark(#525b6b,#9aa3b2);
+  --brand:light-dark(#3f37c9,#a5b4fc);
+  --cyan:light-dark(#3f37c9,#a5b4fc);
+  --late:light-dark(#b42318,#f97066);
+  --soon:light-dark(#9a5b00,#f2b84b);
+  --r:8px;
+}
+body[data-stage=app]{background:var(--page)}
+h1,h2{letter-spacing:-.01em;line-height:1.2}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Écran de démarrage et connexion : plus de halo ni de fond animé */
+#boot{background:var(--page);color:var(--ink)}
+.glow{display:none}
+.press{animation:none;color:var(--mute);letter-spacing:.12em;font-size:13px}
+#boot .bl .sq{fill:var(--brand)}
+#boot .bl .n1,#boot .bl .n2{fill:var(--page)}
+#lbg{display:none}
+#login{background:var(--page)}
+.lcard{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:12px;box-shadow:0 1px 2px rgb(16 24 40/.06);animation:none}
+
+/* Menu de gauche (ordinateur) : clair, l'indigo marque seulement la page active */
+body[data-dev=pc][data-stage=app] #side{background:var(--bg);color:var(--ink);border-right:1px solid var(--line);width:248px;padding:20px 12px 16px}
+body[data-dev=pc][data-stage=app]{padding-left:248px}
+#side .brand svg{color:var(--brand);width:32px;height:32px}
+#side .brand svg polygon{fill:var(--bg)!important}
+#side .brand b{font-size:20px}
+#side .brand small{color:var(--mute);opacity:1;font-size:12px;line-height:1.3}
+#snav{gap:2px}
+#snav button{font-weight:500;font-size:14.5px;min-height:40px;padding:8px 12px;border-radius:6px;opacity:1;color:var(--mute);position:relative}
+#snav button svg{width:18px;height:18px}
+#snav button:hover{background:var(--panel);color:var(--ink)}
+#snav button[aria-current=page]{background:color-mix(in srgb,var(--brand) 9%,var(--bg));color:var(--brand);font-weight:600}
+#snav button[aria-current=page]::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
+#snav .badge{background:var(--panel);color:var(--ink);font-weight:600;font-size:12px}
+#sfoot small{color:var(--mute);opacity:1}
+#sfoot .seg,.seg{background:var(--panel);border-radius:8px;padding:3px}
+.seg button{border-radius:6px;min-height:38px;color:var(--mute);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgb(16 24 40/.08)}
+
+/* Bandeau du haut (téléphone et barre ordinateur) : blanc, filet en bas */
+.top{background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line)}
+.top .brand svg{color:var(--brand)}
+.top .brand svg polygon{fill:var(--bg)!important}
+.top .brand small{color:var(--mute);opacity:1}
+.gear{border-color:var(--line);color:var(--mute)}
+.gear:hover{background:var(--panel);color:var(--ink)}
+.gear:hover svg,.gear[aria-expanded=true] svg{transform:none}
+.me .av{background:var(--panel);color:var(--ink)}
+.av{background:var(--panel);color:var(--ink)}
+
+/* Titres */
+.hello{margin-bottom:18px}
+.hello h1{font-size:clamp(24px,2.6vw,30px);font-weight:600}
+.card h2{font:600 15px/1.3 Figtree,system-ui,sans-serif;letter-spacing:0;margin-bottom:10px;color:var(--ink)}
+.tabs button{font-weight:500}
+.tabs button[aria-current=page]{border-bottom-width:2px}
+
+/* Cartes et chiffres clés */
+.card{border-radius:var(--r);padding:18px 20px;box-shadow:0 1px 2px rgb(16 24 40/.04)}
+.cols{gap:14px;margin-bottom:14px}
+.kpis{gap:14px;margin-bottom:14px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 2px rgb(16 24 40/.04)}
+.kpi b{font:600 28px/1 Figtree,system-ui,sans-serif;margin-bottom:6px}
+.kpi span{font-size:13px}
+.badge{font-size:12px;font-weight:600}
+.btn{border-radius:6px;font-weight:600}
+.link{font-weight:600;font-size:14px}
+
+/* Résumé du jour, conformité : sans étincelle ni gros anneau */
+.sum>svg{display:none}
+.sum p{font-size:15px}
+.gauge svg{width:80px;height:80px}
+.gauge .gn{font:600 26px/1 Figtree,system-ui,sans-serif}
+.gv{transition:none!important}
+
+/* Listes */
+.cd{background:var(--panel);color:var(--ink);font-weight:600;font-size:13px;border-radius:4px;padding:2px 8px}
+.bar{height:6px;border-radius:3px}
+.bar i{border-radius:3px}
+.chips button{border-radius:6px}
+.chips button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.tag2{border-radius:4px}
+
+/* Vue employé */
+.phone{border-radius:12px;background:var(--bg)}
+.phone h1{font-size:26px}
+.big{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:var(--r)}
+.big small{color:var(--mute);opacity:1}
+.big .bc{color:var(--brand);font:600 clamp(28px,8vw,36px)/1 Figtree,system-ui,sans-serif}
+.big .go a{background:var(--panel);color:var(--ink)}
+.alert{border-radius:var(--r)}
+
+/* Météo : plus discrète */
+.meteo .mnow>svg{width:40px;height:40px;color:var(--mute)}
+.meteo .mt{font:600 28px/1 Figtree,system-ui,sans-serif}
+.meteo .mcons svg{display:none}
+.meteo .mh{border-radius:6px}
+
+/* Panneaux latéraux */
+dialog.side{box-shadow:-1px 0 0 var(--line),-8px 0 24px rgb(16 24 40/.08)}
+
+/* Accueil : bandeau de chiffres puis trois cartes (résumé, météo, conformité) */
+.cols.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){.cols.c3{grid-template-columns:repeat(2,minmax(0,1fr))}.cols.c3>.meteo{grid-column:span 2}}
+@media (max-width:760px){.cols.c3{grid-template-columns:minmax(0,1fr)}.cols.c3>.meteo{grid-column:auto}}
+.meteo .mnow{align-items:flex-start}
+.meteo .mnow p{margin:2px 0 0;font-size:14px}
+.meteo .mcons{font-size:14px}
+.meteo .mhs{gap:4px;margin:12px 0 0}
+.meteo .mh{padding:6px 0;gap:1px}
+.meteo .mh svg{width:16px;height:16px}
+.meteo .mh b{font-size:14px}
+.meteo .mh small{font-size:11.5px}
+.meteo .small{font-size:12px}
+.gauge{gap:14px}
+.gauge p{font-size:13px}
+.wx.rain{font-weight:500}
+.slot{grid-template-columns:3.8em minmax(0,1fr) 44px}
+.slot .time{font:600 16px/1.4 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-top:1px}
+.slot .time.flex{font-size:13px;color:var(--mute)}
+.tick{border-radius:6px}
