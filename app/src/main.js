@@ -24,6 +24,11 @@ async function afficher() {
       sessionStorage.setItem("mdp-choisi", "1");
       history.replaceState(null, "", location.pathname);
       afficher();
+
+// Appli installable sur téléphone (seulement sur le site en ligne, pas en développement)
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+}
     }));
   }
 
@@ -53,6 +58,11 @@ async function deconnexion() {
   await supabase.auth.signOut();
   sessionStorage.removeItem("mdp-choisi");
   afficher();
+
+// Appli installable sur téléphone (seulement sur le site en ligne, pas en développement)
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+}
 }
 
 supabase.auth.onAuthStateChange((evenement) => {
@@ -63,3 +73,8 @@ supabase.auth.onAuthStateChange((evenement) => {
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
 
 afficher();
+
+// Appli installable sur téléphone (seulement sur le site en ligne, pas en développement)
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+}
