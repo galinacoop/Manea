@@ -72,7 +72,7 @@ export async function ecranAgence(session, profil, deconnexion) {
       ),
     ),
     el("header", { class: "entete-tel" },
-      el("img", { src: "/logo.svg", alt: "" }),
+      el("img", { src: "/logo-blanc.svg", alt: "" }),
       el("div", {}, el("b", {}, "Manea"), el("small", {}, nomAgence)),
       el("button", { class: "rond", onclick: deconnexion, "aria-label": "Se déconnecter" }, icone("sortie")),
     ),
