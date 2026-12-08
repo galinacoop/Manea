@@ -2,6 +2,29 @@
 // Chargé seulement quand la carte est visible (import dynamique), rendu en pause hors écran.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { feature } from 'topojson-client';
+import monde from 'world-atlas/countries-110m.json';
+
+// Couleur et nom de chaque type de lieu
+export const TYPES = { agence: ['Agence', 0xffffff], eglise: ['Église', 0xfbbf24], cimetiere: ['Cimetière', 0x34d399], crematorium: ['Crématorium', 0xfb923c], salle: ['Salle, chambre funéraire', 0xc084fc], autre: ['Autre lieu', 0x38bdf8] };
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+
+// Carte du monde dessinée une fois : mers, pays, frontières, France mise en avant
+let CARTE = null;
+const carteMonde = () => {
+  if (CARTE) return CARTE;
+  const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const mer = g.createLinearGradient(0, 0, 0, H); mer.addColorStop(0, '#0b2350'); mer.addColorStop(.5, '#0f3a73'); mer.addColorStop(1, '#0b2350');
+  g.fillStyle = mer; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(140,180,255,.12)'; g.lineWidth = 1;
+  for (let lo = -180; lo <= 180; lo += 15) { const x = (lo + 180) / 360 * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let la = -75; la <= 75; la += 15) { const y = (90 - la) / 180 * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const pays = feature(monde, monde.objects.countries).features;
+  const trace = geo => { const polys = geo.type === 'Polygon' ? [geo.coordinates] : geo.type === 'MultiPolygon' ? geo.coordinates : []; g.beginPath();
+    polys.forEach(poly => poly.forEach(ring => { let prev = null; ring.forEach(([lo, la], i) => { const x = (lo + 180) / 360 * W, y = (90 - la) / 180 * H; if (!i || (prev !== null && Math.abs(lo - prev) > 180)) g.moveTo(x, y); else g.lineTo(x, y); prev = lo; }); g.closePath(); })); };
+  pays.forEach(f => { const fr = f.id === '250'; trace(f.geometry); g.fillStyle = fr ? '#2e9a76' : '#1f5f58'; g.fill('evenodd'); g.strokeStyle = fr ? 'rgba(170,255,215,.95)' : 'rgba(170,215,230,.35)'; g.lineWidth = fr ? 2.2 : 1; g.stroke(); });
+  CARTE = new THREE.CanvasTexture(c); CARTE.colorSpace = THREE.SRGBColorSpace; CARTE.anisotropy = 4; return CARTE;
+};
 
 const COUL = { fond: 0x0e1428, globe: 0x121a36, grille: 0x2a3566, accent: 0x818cf8, second: 0x38bdf8, blanc: 0xe6e9f2, gris: 0x4b5577 };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,20 +57,16 @@ const creerGlobe = () => {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(COUL.fond);
   const cam = new THREE.PerspectiveCamera(40, 1, .0004, 20);
   // Sphère et grille (méridiens / parallèles tous les 10°)
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), new THREE.MeshBasicMaterial({ color: COUL.globe })));
-  const pts = [];
-  for (let lat = -80; lat <= 80; lat += 10) for (let lng = -180; lng < 180; lng += 2) pts.push(vers3D(lat, lng, R * 1.0005), vers3D(lat, lng + 2, R * 1.0005));
-  for (let lng = -180; lng < 180; lng += 10) for (let lat = -90; lat < 90; lat += 2) pts.push(vers3D(lat, lng, R * 1.0005), vers3D(lat + 2, lng, R * 1.0005));
-  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: COUL.grille, transparent: true, opacity: .55 })));
+  const sol = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), new THREE.MeshBasicMaterial({ color: COUL.globe })); scene.add(sol);
   // Atmosphère : halo sur les bords (effet « fresnel »)
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 64, 48), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { c: { value: new THREE.Color(COUL.accent) } },
+    uniforms: { c: { value: new THREE.Color(0x5eb8ff) } },
     vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}',
     fragmentShader: '#include <logdepthbuf_pars_fragment>\nuniform vec3 c;varying vec3 n;void main(){\n#include <logdepthbuf_fragment>\nfloat i=pow(.72-dot(n,vec3(0,0,1.)),3.);gl_FragColor=vec4(c,1.)*i;}'
   })));
   const local = new THREE.Group(); scene.add(local);
-  let centre = null, arcs = [], marqueurs = [], trame = null, anim = null, vue = 'monde', N = null, fin = null;
+  let centre = null, arcs = [], marqueurs = [], trame = null, anim = null, vue = 'monde', N = null, fin = null, types = [];
   const dirSph = (a, l) => new THREE.Vector3(Math.cos(l) * Math.cos(a), Math.sin(l), Math.cos(l) * Math.sin(a));
   // Repère des contrôles : axe « haut » et point visé (OrbitControls garde sinon l'axe de sa création)
   const repere = (ctl, up, cible) => { cam.up.copy(up); ctl._quat.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)); ctl._quatInverse.copy(ctl._quat).invert(); ctl.target.copy(cible);
@@ -57,6 +76,7 @@ const creerGlobe = () => {
     get centre() { return centre; }, get marqueurs() { return marqueurs; },
     maj(d, ctl, labels) {
       vider(local); arcs = []; marqueurs = []; labels.innerHTML = '';
+      if (!sol.material.map) { sol.material.map = carteMonde(); sol.material.color.set(0xffffff); sol.material.needsUpdate = true; }
       if (!d.agence.geo) return;
       const ag = d.agence.geo, n = vers3D(ag.lat, ag.lon).normalize();
       // Trame de points autour de l'agence (environ 40 km), qui s'efface vers les bords
@@ -67,7 +87,7 @@ const creerGlobe = () => {
       }
       const gd = new THREE.BufferGeometry().setFromPoints(dots); gd.setAttribute('a', new THREE.Float32BufferAttribute(al, 1));
       trame = new THREE.Points(gd, new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, depthTest: false, uniforms: { c: { value: new THREE.Color(0x7c8ae0) } },
+        transparent: true, depthWrite: false, depthTest: false, uniforms: { c: { value: new THREE.Color(0x6ee7c8) } },
         vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nattribute float a;varying float v;void main(){v=a;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=2.5;gl_Position=projectionMatrix*m;\n#include <logdepthbuf_vertex>\n}',
         fragmentShader: '#include <logdepthbuf_pars_fragment>\nuniform vec3 c;varying float v;void main(){\n#include <logdepthbuf_fragment>\ngl_FragColor=vec4(c,v*.55);}'
       })); local.add(trame);
@@ -76,23 +96,36 @@ const creerGlobe = () => {
       const placer = (g, k) => { const key = g.lat.toFixed(3) + g.lon.toFixed(3), c = pos.get(key) || 0; pos.set(key, c + 1); const a = c * 2.1; return vers3D(g.lat + (c ? Math.sin(a) * .004 : 0), g.lon + (c ? Math.cos(a) * .006 : 0), R * 1.00005); };
       const pa = placer(ag);
       const mAg = sprite(COUL.blanc, .05); mAg.renderOrder = 2; mAg.position.copy(pa); local.add(mAg); const hAg = sprite(COUL.accent, .11, .55); hAg.position.copy(pa); local.add(hAg);
-      marqueurs.push({ p: pa, txt: d.agence.nom, sous: 'Agence', agence: true });
+      marqueurs.push({ p: pa, txt: d.agence.nom, sous: 'Agence' + (d.agence.ville ? ' · ' + d.agence.ville : ''), agence: true, type: 'agence' });
+      // Voile sombre sous la zone de travail, pour que les lieux ressortent sur la carte
+      const voile = new THREE.Mesh(new THREE.CircleGeometry(32 / 6371, 64), new THREE.MeshBasicMaterial({ color: COUL.fond, transparent: true, opacity: .62, depthWrite: false }));
+      voile.position.copy(n.clone().multiplyScalar(R * 1.000006)); voile.lookAt(n.clone().multiplyScalar(2)); local.add(voile);
+      // Cercles de distance autour de l'agence : 5 et 10 km
+      const e1 = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).normalize(), e2 = new THREE.Vector3().crossVectors(n, e1).normalize();
+      [5, 10, 20].forEach(km => { const a = km / 6371, ps = [];
+        for (let k = 0; k <= 96; k++) { const t = k / 96 * Math.PI * 2; ps.push(n.clone().multiplyScalar(Math.cos(a)).add(e1.clone().multiplyScalar(Math.sin(a) * Math.cos(t))).add(e2.clone().multiplyScalar(Math.sin(a) * Math.sin(t))).multiplyScalar(R * 1.00002)); }
+        const cer = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ps), new THREE.LineDashedMaterial({ color: 0xcfe3ff, transparent: true, opacity: .4, dashSize: .00012, gapSize: .00008 })); cer.computeLineDistances(); local.add(cer);
+        marqueurs.push({ p: ps[72], txt: km + ' km', anneau: true }); });
       d.lieux.forEach((l, i) => {
         if (!l.geo) return;
-        const p = placer(l.geo), coul = l.fait ? COUL.gris : COUL.second;
+        const p = placer(l.geo), tc = (TYPES[l.type] || TYPES.autre)[1], coul = l.fait ? COUL.gris : tc;
         const s = sprite(coul, l.prochain ? .045 : .032); s.position.copy(p); local.add(s);
-        let pulse = null; if (l.prochain) { pulse = sprite(COUL.second, .09, .5); pulse.position.copy(p); local.add(pulse); }
-        marqueurs.push({ p, txt: l.lieu, sous: l.quand, pulse });
+        let pulse = null; if (l.prochain) { pulse = sprite(tc, .09, .5); pulse.position.copy(p); local.add(pulse); }
+        marqueurs.push({ p, txt: l.lieu, sous: l.quand, pulse, type: l.type, l });
         // Arc agence → lieu (courbe qui monte au-dessus du sol)
         const mid = pa.clone().add(p).multiplyScalar(.5), h = pa.distanceTo(p) * .45;
         mid.add(mid.clone().normalize().multiplyScalar(h));
         const courbe = new THREE.QuadraticBezierCurve3(pa, mid, p), cp = courbe.getPoints(64);
-        const ligne = new THREE.Line(new THREE.BufferGeometry().setFromPoints(cp), new THREE.LineBasicMaterial({ color: l.fait ? COUL.gris : COUL.accent, transparent: true, opacity: l.fait ? .35 : .9 }));
+        const ligne = new THREE.Line(new THREE.BufferGeometry().setFromPoints(cp), new THREE.LineBasicMaterial({ color: l.fait ? COUL.gris : tc, transparent: true, opacity: l.fait ? .35 : .95 }));
         ligne.geometry.setDrawRange(0, RM ? 65 : 0); local.add(ligne);
         const point = sprite(COUL.blanc, .018, .9); point.visible = !l.fait && !RM; local.add(point);
         arcs.push({ ligne, courbe, point, t0: null, i, dec: i * .37 });
       });
-      marqueurs.forEach(m => { const e = document.createElement('div'); e.className = 'v3-lab' + (m.agence ? ' ag' : ''); e.innerHTML = `<b></b><small></small>`; e.firstChild.textContent = m.txt; e.lastChild.textContent = m.sous; labels.appendChild(e); m.el = e; });
+      marqueurs.forEach(m => { const e = document.createElement('div');
+        if (m.anneau) { e.className = 'v3-km'; e.textContent = m.txt; labels.appendChild(e); m.el = e; return; }
+        e.className = 'v3-lab' + (m.agence ? ' ag' : ''); e.innerHTML = '<b><i></i><span></span></b><small></small>'; e.querySelector('i').style.background = hex((TYPES[m.type] || TYPES.autre)[1]);
+        e.querySelector('span').textContent = m.txt; e.lastChild.textContent = m.sous; labels.appendChild(e); m.el = e; });
+      types = [...new Set(['agence', ...d.lieux.filter(l => l.geo).map(l => l.type)])];
       // Caméra : au départ le globe entier tourne ; au clic, un tour puis plongée sur nos lieux
       const premiere = !centre; centre = pa.clone(); N = n.clone();
       const nord = new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
@@ -100,7 +133,7 @@ const creerGlobe = () => {
       if (premiere) { vue = 'monde'; repere(ctl, new THREE.Vector3(0, 1, 0), new THREE.Vector3()); cam.position.copy(dirSph(Math.atan2(n.z, n.x) + 2.2, .35).multiplyScalar(3.1)); ctl.update(); }
       else if (vue === 'local') { repere(ctl, n, centre); ctl.update(); }
     },
-    vue() { return vue; },
+    vue() { return vue; }, types() { return types; },
     plonger(ctl) {
       if (!centre || anim) return; ctl.autoRotate = false; ctl.enabled = false;
       const p0 = cam.position.clone(), a0 = Math.atan2(p0.z, p0.x), l0 = Math.asin(p0.y / p0.length()), d0 = p0.length();
@@ -197,7 +230,7 @@ const creerArbre = () => {
         grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(courbe.getPoints(24)), new THREE.LineBasicMaterial({ color: actif ? COUL.accent : COUL.gris, transparent: true, opacity: actif ? .8 : .3 })));
         if (actif && !RM) { const s = sprite(COUL.blanc, .02, .9); grp.add(s); liens.push({ courbe, s, dec: Math.random() }); }
       }
-      noeuds.filter(n => n.type !== 'etape').forEach(n => { const e = document.createElement('div'); e.className = 'v3-lab' + (n.type === 'racine' ? ' ag' : ''); e.innerHTML = '<b></b><small></small>'; e.firstChild.textContent = n.titre; e.lastChild.textContent = n.sous || ''; labels.appendChild(e); n.el = e; });
+      noeuds.filter(n => n.type !== 'etape' || n.etat === 'encours').forEach(n => { const e = document.createElement('div'); e.className = 'v3-lab' + (n.type === 'racine' ? ' ag' : n.type === 'etape' ? ' et' : ''); e.innerHTML = '<b></b><small></small>'; e.firstChild.textContent = n.titre; e.lastChild.textContent = n.sous || ''; labels.appendChild(e); n.el = e; });
       if (!init) { init = true; ctl.target.set(0, 0, 0); cam.up.set(0, 1, 0); ctl.update(); }
     },
     tick(now) {
@@ -209,7 +242,7 @@ const creerArbre = () => {
 };
 
 /* ---------------------------- Assemblage ---------------------------- */
-export const creer = (hote, { onOuvrir } = {}) => {
+export const creer = (hote, { onOuvrir, mode: modeInit = 'globe' } = {}) => {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'low-power' }); }
   catch (e) { return null; }
@@ -218,7 +251,7 @@ export const creer = (hote, { onOuvrir } = {}) => {
   const zone = hote.querySelector('.v3-zone'); zone.prepend(renderer.domElement);
   const labels = zone.querySelector('.v3-labels'), info = zone.querySelector('.v3-info');
   const btGo = zone.querySelector('.v3-go'), btBack = zone.querySelector('.v3-back'), leg = zone.querySelector('.v3-leg');
-  const bascule = () => { const v = globe.vue(); btGo.hidden = !(mode === 'globe' && v === 'monde' && globe.centre); btBack.hidden = !(mode === 'globe' && v === 'local'); leg.hidden = mode !== 'arbre'; };
+  const bascule = () => { const v = globe.vue(); btGo.hidden = !(mode === 'globe' && v === 'monde' && globe.centre); btBack.hidden = !(mode === 'globe' && v === 'local'); leg.hidden = mode === 'globe' ? (!globe.types().length || v !== 'local') : false; leg.classList.toggle('bas', mode === 'globe'); };
   btGo.onclick = () => { globe.plonger(ctlG); bascule(); lancer(); };
   btBack.onclick = () => { globe.remonter(ctlG); bascule(); lancer(); };
   const globe = creerGlobe(), arbre = creerArbre();
@@ -228,10 +261,10 @@ export const creer = (hote, { onOuvrir } = {}) => {
   ctlA.minDistance = 4; ctlA.maxDistance = 18; ctlA.maxPolarAngle = Math.PI * .45;
   ctlG.autoRotate = ctlA.autoRotate = !RM; ctlA.autoRotateSpeed = .5;
   [ctlG, ctlA].forEach(c => c.addEventListener('start', () => { c.autoRotate = false; }));
-  let mode = 'globe', visible = false, raf = 0, donnees = null;
+  let mode = modeInit, visible = false, raf = 0, donnees = null;
   const actif = () => mode === 'globe' ? { v: globe, c: ctlG } : { v: arbre, c: ctlA };
-  ctlA.enabled = false;
-  const taille = () => { const w = zone.clientWidth, h = zone.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); [globe.cam, arbre.cam].forEach(c => { c.aspect = w / h; c.updateProjectionMatrix(); }); if (ctlA.autoRotate || RM) arbre.cam.position.setLength(9.7 * Math.max(1, 1.25 / (w / h))); };
+  ctlA.enabled = mode === 'arbre'; ctlG.enabled = mode === 'globe';
+  const taille = () => { const w = zone.clientWidth, h = zone.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); [globe.cam, arbre.cam].forEach(c => { c.aspect = w / h; c.updateProjectionMatrix(); }); if (ctlA.autoRotate || RM) arbre.cam.position.setLength(11.5 * Math.max(1, 1.3 / (w / h))); };
   new ResizeObserver(taille).observe(zone); taille();
   const v = new THREE.Vector3();
   const placerLabels = (liste, cam, cacher) => {
@@ -263,7 +296,16 @@ export const creer = (hote, { onOuvrir } = {}) => {
   renderer.domElement.addEventListener('pointerdown', e => { bas = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', e => {
     if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 6) return;
-    if (mode === 'globe') { if (globe.vue() === 'monde') { globe.plonger(ctlG); bascule(); } return; }
+    if (mode === 'globe') {
+      if (globe.vue() === 'monde') { globe.plonger(ctlG); bascule(); return; }
+      if (globe.vue() !== 'local') return;
+      const r = renderer.domElement.getBoundingClientRect(); let best = null, bd = 24;
+      globe.marqueurs.forEach(m => { if (m.anneau) return; v.copy(m.p).project(globe.cam); const dx = (v.x * .5 + .5) * r.width - (e.clientX - r.left), dy = (-v.y * .5 + .5) * r.height - (e.clientY - r.top), dd = Math.hypot(dx, dy); if (dd < bd) { bd = dd; best = m; } });
+      if (!best) { info.hidden = true; return; }
+      info.hidden = false; info.innerHTML = '<b></b><small></small><small></small>';
+      const [b1, s1, s2] = info.children; b1.textContent = best.txt; s1.textContent = (TYPES[best.type] || TYPES.autre)[0] + (best.l && best.l.commune ? ' · ' + best.l.commune : '');
+      s2.textContent = best.l ? best.sous + ' · ' + best.l.equipe : best.sous; return;
+    }
     const r = renderer.domElement.getBoundingClientRect(); souris.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(souris, arbre.cam); const hit = ray.intersectObjects(arbre.noeuds.map(n => n.m))[0];
     if (!hit) { info.hidden = true; return; }
@@ -273,7 +315,7 @@ export const creer = (hote, { onOuvrir } = {}) => {
     const bt = info.querySelector('button'); if (bt) bt.onclick = () => onOuvrir && onOuvrir(n.dossier);
   });
   return {
-    maj(d) { donnees = d; setTimeout(() => { const st = arbre.stats; if (st) leg.innerHTML = `<span class="l-ac"><i></i>Acquis ${st.fait}</span><span class="l-ec"><i></i>En cours ${st.encours}</span><span class="l-av"><i></i>À venir ${st.avenir}</span>`; bascule(); }); globe.maj(d, ctlG, mode === 'globe' ? labels : document.createElement('div')); arbre.maj(d.arbre, ctlA, mode === 'arbre' ? labels : document.createElement('div')); lancer(); },
+    maj(d) { donnees = d; setTimeout(() => { const st = arbre.stats; if (mode === 'globe') leg.innerHTML = globe.types().map(t => `<span><i style="background:${hex(TYPES[t][1])}"></i>${TYPES[t][0]}</span>`).join(''); else if (st) leg.innerHTML = `<span class="l-ac"><i></i>Acquis ${st.fait}</span><span class="l-ec"><i></i>En cours ${st.encours}</span><span class="l-av"><i></i>À venir ${st.avenir}</span>`; bascule(); }); if (mode === 'globe') globe.maj(d, ctlG, labels); else arbre.maj(d.arbre, ctlA, labels); lancer(); },
     mode(m) {
       if (m === mode) return; mode = m; bascule(); info.hidden = true; ctlG.enabled = m === 'globe'; ctlA.enabled = m === 'arbre';
       if (donnees) { labels.innerHTML = ''; (m === 'globe' ? globe : arbre).maj(m === 'globe' ? donnees : donnees.arbre, m === 'globe' ? ctlG : ctlA, labels); }
