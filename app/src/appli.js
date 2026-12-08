@@ -536,7 +536,7 @@ const v3Maj=()=>{if(!V3.el)return;V3.el.querySelector('.v3-liste').innerHTML=`<h
 const placer3d=()=>{const slot=$('#v3-slot');if(!slot)return;
   if(!V3.el){const e=document.createElement('div');e.className='v3';
     e.innerHTML=`<div class="v3-top"><div class="seg" role="group" aria-label="Choisir la vue 3D"><button type="button" data-v3="globe" aria-pressed="true">Lieux du jour</button><button type="button" data-v3="arbre" aria-pressed="false">Arbre d'activité</button></div><small class="mute v3-aide">Fais glisser pour tourner, pince ou molette pour zoomer.</small></div>
-    <div class="v3-zone"><div class="v3-labels" aria-hidden="true"></div><div class="v3-info" hidden></div><p class="v3-wait">Chargement de la vue 3D…</p></div><div class="v3-liste"></div>`;
+    <div class="v3-zone"><div class="v3-labels" aria-hidden="true"></div><div class="v3-info" hidden></div><button type="button" class="v3-go" hidden>Toucher le globe pour aller sur nos lieux</button><button type="button" class="v3-back" hidden>Revoir le globe</button><div class="v3-leg" hidden></div><p class="v3-wait">Chargement de la vue 3D…</p></div><div class="v3-liste"></div>`;
     e.addEventListener('click',ev=>{const b=ev.target.closest('[data-v3]');if(!b)return;V3.mode=b.dataset.v3;e.querySelectorAll('[data-v3]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));V3.inst&&V3.inst.mode(V3.mode)});
     V3.el=e;
     new IntersectionObserver((es,ob)=>{if(!es[0].isIntersecting||V3.charge)return;V3.charge=true;ob.disconnect();

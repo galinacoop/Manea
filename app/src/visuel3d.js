@@ -47,7 +47,11 @@ const creerGlobe = () => {
     fragmentShader: '#include <logdepthbuf_pars_fragment>\nuniform vec3 c;varying vec3 n;void main(){\n#include <logdepthbuf_fragment>\nfloat i=pow(.72-dot(n,vec3(0,0,1.)),3.);gl_FragColor=vec4(c,1.)*i;}'
   })));
   const local = new THREE.Group(); scene.add(local);
-  let centre = null, arcs = [], marqueurs = [], intro = null, trame = null;
+  let centre = null, arcs = [], marqueurs = [], trame = null, anim = null, vue = 'monde', N = null, fin = null;
+  const dirSph = (a, l) => new THREE.Vector3(Math.cos(l) * Math.cos(a), Math.sin(l), Math.cos(l) * Math.sin(a));
+  // Repère des contrôles : axe « haut » et point visé (OrbitControls garde sinon l'axe de sa création)
+  const repere = (ctl, up, cible) => { cam.up.copy(up); ctl._quat.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)); ctl._quatInverse.copy(ctl._quat).invert(); ctl.target.copy(cible);
+    const loc = up.y < .999; ctl.minDistance = loc ? .0012 : 1.5; ctl.maxDistance = loc ? .05 : 6; ctl.autoRotateSpeed = loc ? .35 : .6; };
   return {
     scene, cam, local,
     get centre() { return centre; }, get marqueurs() { return marqueurs; },
@@ -71,7 +75,7 @@ const creerGlobe = () => {
       const pos = new Map();
       const placer = (g, k) => { const key = g.lat.toFixed(3) + g.lon.toFixed(3), c = pos.get(key) || 0; pos.set(key, c + 1); const a = c * 2.1; return vers3D(g.lat + (c ? Math.sin(a) * .004 : 0), g.lon + (c ? Math.cos(a) * .006 : 0), R * 1.00005); };
       const pa = placer(ag);
-      const mAg = sprite(COUL.blanc, .05); mAg.position.copy(pa); local.add(mAg); const hAg = sprite(COUL.accent, .11, .55); hAg.position.copy(pa); local.add(hAg);
+      const mAg = sprite(COUL.blanc, .05); mAg.renderOrder = 2; mAg.position.copy(pa); local.add(mAg); const hAg = sprite(COUL.accent, .11, .55); hAg.position.copy(pa); local.add(hAg);
       marqueurs.push({ p: pa, txt: d.agence.nom, sous: 'Agence', agence: true });
       d.lieux.forEach((l, i) => {
         if (!l.geo) return;
@@ -89,50 +93,74 @@ const creerGlobe = () => {
         arcs.push({ ligne, courbe, point, t0: null, i, dec: i * .37 });
       });
       marqueurs.forEach(m => { const e = document.createElement('div'); e.className = 'v3-lab' + (m.agence ? ' ag' : ''); e.innerHTML = `<b></b><small></small>`; e.firstChild.textContent = m.txt; e.lastChild.textContent = m.sous; labels.appendChild(e); m.el = e; });
-      // Caméra : du globe entier jusqu'au-dessus de l'agence, vue inclinée
-      const premiere = !centre; centre = pa.clone();
+      // Caméra : au départ le globe entier tourne ; au clic, un tour puis plongée sur nos lieux
+      const premiere = !centre; centre = pa.clone(); N = n.clone();
       const nord = new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
-      const fin = n.clone().multiplyScalar(.0029).add(nord.clone().multiplyScalar(-.0025));
-      cam.up.copy(n); ctl._quat.setFromUnitVectors(cam.up, new THREE.Vector3(0, 1, 0)); ctl._quatInverse.copy(ctl._quat).invert(); ctl.target.copy(centre);
-      if (premiere) {
-        if (RM) cam.position.copy(centre).add(fin);
-        else { cam.position.copy(centre).add(n.clone().multiplyScalar(3)); intro = { t0: null, de: n.clone(), vers: fin.clone().normalize(), d0: 3, d1: fin.length() }; }
-      }
-      ctl.update();
+      fin = n.clone().multiplyScalar(.0029).add(nord.clone().multiplyScalar(-.0025));
+      if (premiere) { vue = 'monde'; repere(ctl, new THREE.Vector3(0, 1, 0), new THREE.Vector3()); cam.position.copy(dirSph(Math.atan2(n.z, n.x) + 2.2, .35).multiplyScalar(3.1)); ctl.update(); }
+      else if (vue === 'local') { repere(ctl, n, centre); ctl.update(); }
+    },
+    vue() { return vue; },
+    plonger(ctl) {
+      if (!centre || anim) return; ctl.autoRotate = false; ctl.enabled = false;
+      const p0 = cam.position.clone(), a0 = Math.atan2(p0.z, p0.x), l0 = Math.asin(p0.y / p0.length()), d0 = p0.length();
+      const aN = Math.atan2(N.z, N.x), lN = Math.asin(N.y);
+      let a1 = aN; while (a1 < a0) a1 += Math.PI * 2; a1 += RM ? 0 : Math.PI * 2; // un tour complet avant d'arriver
+      anim = { t0: null, sens: 1, a0, a1, l0, lN, d0, ctl };
+      vue = 'vol';
+    },
+    remonter(ctl) {
+      if (!centre || anim) return; ctl.enabled = false;
+      anim = { t0: null, sens: -1, ctl, p0: cam.position.clone(), up0: cam.up.clone() };
+      vue = 'vol';
     },
     tick(now, ctl) {
-      if (intro && intro.t0 === null) intro.t0 = now;
-      if (trame) trame.visible = cam.position.distanceTo(centre) < .05;
-      if (intro) {
-        const x = Math.min(1, (now - intro.t0) / 2600), e = ease(x);
-        const dir = intro.de.clone().lerp(intro.vers, e).normalize(), dist = Math.exp(Math.log(intro.d0) + (Math.log(intro.d1) - Math.log(intro.d0)) * e);
-        cam.position.copy(centre).add(dir.multiplyScalar(dist)); cam.lookAt(centre);
-        if (x >= 1) { intro = null; ctl.update(); }
+      if (anim && anim.t0 === null) anim.t0 = now;
+      if (trame) trame.visible = !!centre && cam.position.distanceTo(centre) < .05;
+      if (anim) {
+        const A = anim;
+        if (A.sens === 1) {
+          const D = RM ? 1 : 4200, x = Math.min(1, (now - A.t0) / D), k = .5;
+          if (x < k) { // phase 1 : le globe tourne jusqu'à se placer face à l'agence
+            const e = ease(x / k);
+            cam.up.set(0, 1, 0); cam.position.copy(dirSph(A.a0 + (A.a1 - A.a0) * e, A.l0 + (A.lN - A.l0) * e).multiplyScalar(A.d0 + (3 - A.d0) * e)); cam.lookAt(0, 0, 0);
+          } else { // phase 2 : plongée vers les lieux, la caméra s'incline
+            const e = ease((x - k) / (1 - k)), d0 = 2, d1 = fin.length();
+            const dir = N.clone().lerp(fin.clone().normalize(), e).normalize(), dist = Math.exp(Math.log(d0) + (Math.log(d1) - Math.log(d0)) * e);
+            cam.up.copy(new THREE.Vector3(0, 1, 0).lerp(N, e).normalize()); cam.position.copy(centre).add(dir.multiplyScalar(dist)); cam.lookAt(centre);
+          }
+          if (x >= 1) { anim = null; vue = 'local'; repere(A.ctl, N, centre); A.ctl.enabled = true; A.ctl.autoRotate = !RM; A.ctl.update(); arcs.forEach(a => { a.t0 = null; }); }
+        } else {
+          const x = Math.min(1, (now - A.t0) / (RM ? 1 : 1800)), e = ease(x);
+          const dest = N.clone().multiplyScalar(3.1), cible = centre.clone().lerp(new THREE.Vector3(), e);
+          const dir0 = A.p0.clone().sub(centre), dist0 = dir0.length(), dist1 = dest.clone().sub(centre).length();
+          const dir = dir0.normalize().lerp(N, e).normalize(), dist = Math.exp(Math.log(dist0) + (Math.log(dist1) - Math.log(dist0)) * e);
+          cam.up.copy(A.up0.clone().lerp(new THREE.Vector3(0, 1, 0), e).normalize()); cam.position.copy(centre).add(dir.multiplyScalar(dist)); cam.lookAt(cible);
+          if (x >= 1) { anim = null; vue = 'monde'; repere(A.ctl, new THREE.Vector3(0, 1, 0), new THREE.Vector3()); A.ctl.enabled = true; A.ctl.autoRotate = !RM; A.ctl.update(); }
+        }
       }
       arcs.forEach(a => {
-        if (a.t0 === null) a.t0 = now + (intro ? 2200 : 0) + a.i * 250;
+        if (a.t0 === null) a.t0 = vue === 'local' ? now + a.i * 250 : Infinity;
         const k = Math.max(0, Math.min(1, (now - a.t0) / 1400)); if (!RM) a.ligne.geometry.setDrawRange(0, Math.ceil(ease(k) * 65));
         if (a.point.visible) { const u = ((now / 2600) + a.dec) % 1; a.point.position.copy(a.courbe.getPoint(u)); a.point.material.opacity = k < 1 ? 0 : Math.sin(u * Math.PI) * .95; }
       });
       marqueurs.forEach(m => { if (m.pulse && !RM) { const s = (now / 1400) % 1; m.pulse.scale.setScalar(.05 + s * .09); m.pulse.material.opacity = .55 * (1 - s); } });
-      return !!intro;
+      return !!anim;
     },
-    loin() { return !centre || cam.position.distanceTo(centre) > .05; }
+    loin() { return vue !== 'local'; }
   };
 };
 
 /* ---------------------------- Arbre d'activité ---------------------------- */
 const creerArbre = () => {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(COUL.fond); scene.fog = new THREE.Fog(COUL.fond, 9, 20);
-  const cam = new THREE.PerspectiveCamera(42, 1, .1, 60); cam.position.set(0, 6.2, 7.4);
+  const cam = new THREE.PerspectiveCamera(42, 1, .1, 60); cam.position.set(0, 7.4, 6.2);
   const grp = new THREE.Group(); scene.add(grp);
-  // Anneaux de repère au sol
-  [2.2, 4.4].forEach(r => { const g = new THREE.RingGeometry(r - .005, r + .005, 128); g.rotateX(-Math.PI / 2); scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: COUL.grille, transparent: true, opacity: .6, side: THREE.DoubleSide }))); });
-  let noeuds = [], liens = [], init = false;
+  let noeuds = [], liens = [], init = false, stats = null;
   const forme = { racine: new THREE.CylinderGeometry(.34, .34, .16, 6), dossier: new THREE.CylinderGeometry(.22, .22, .12, 6), etape: new THREE.CylinderGeometry(.12, .12, .08, 6) };
   const coulEtat = e => e === 'fait' ? COUL.accent : e === 'encours' ? COUL.second : COUL.gris;
   return {
-    scene, cam, get noeuds() { return noeuds; },
+    scene, cam, get noeuds() { return noeuds; }, get stats() { return stats; },
     maj(a, ctl, labels) {
       vider(grp); noeuds = []; liens = []; labels.innerHTML = '';
       const ajouter = (n, pos, type) => {
@@ -153,6 +181,16 @@ const creerArbre = () => {
           lier(nd, ajouter(e, new THREE.Vector3(Math.cos(aj) * 4.4, .08, Math.sin(aj) * 4.4), 'etape'), e.etat === 'fait');
         });
       });
+      // Toile d'araignée : un rayon par étape, des anneaux qui relient les rayons
+      const angs = []; a.dossiers.forEach((d, i) => { const ang = (i / N) * Math.PI * 2 - Math.PI / 2, part = (Math.PI * 2 / N) * .8, M = d.etapes.length;
+        if (!M) angs.push(ang); d.etapes.forEach((e, j) => angs.push(ang + (M > 1 ? (j / (M - 1) - .5) * part : 0))); });
+      if (angs.length < 3) for (let k = 0; k < 6; k++) angs.push(k / 6 * Math.PI * 2);
+      angs.sort((x, y) => x - y);
+      const toile = [];
+      angs.forEach(g => toile.push(new THREE.Vector3(Math.cos(g) * .5, 0, Math.sin(g) * .5), new THREE.Vector3(Math.cos(g) * 5, 0, Math.sin(g) * 5)));
+      [1.1, 2.2, 3.3, 4.4, 5].forEach(r => angs.forEach((g, k) => { const h = angs[(k + 1) % angs.length]; toile.push(new THREE.Vector3(Math.cos(g) * r, 0, Math.sin(g) * r), new THREE.Vector3(Math.cos(h) * r, 0, Math.sin(h) * r)); }));
+      grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(toile), new THREE.LineBasicMaterial({ color: COUL.grille, transparent: true, opacity: .55 })));
+      const cpt = { fait: 0, encours: 0, avenir: 0 }; a.dossiers.forEach(d => d.etapes.forEach(e => cpt[e.etat]++)); stats = cpt;
       function lier(p, c, actif) {
         const mid = p.pos.clone().add(c.pos).multiplyScalar(.5); mid.y += .35;
         const courbe = new THREE.QuadraticBezierCurve3(p.pos, mid, c.pos);
@@ -179,12 +217,16 @@ export const creer = (hote, { onOuvrir } = {}) => {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
   const zone = hote.querySelector('.v3-zone'); zone.prepend(renderer.domElement);
   const labels = zone.querySelector('.v3-labels'), info = zone.querySelector('.v3-info');
+  const btGo = zone.querySelector('.v3-go'), btBack = zone.querySelector('.v3-back'), leg = zone.querySelector('.v3-leg');
+  const bascule = () => { const v = globe.vue(); btGo.hidden = !(mode === 'globe' && v === 'monde' && globe.centre); btBack.hidden = !(mode === 'globe' && v === 'local'); leg.hidden = mode !== 'arbre'; };
+  btGo.onclick = () => { globe.plonger(ctlG); bascule(); lancer(); };
+  btBack.onclick = () => { globe.remonter(ctlG); bascule(); lancer(); };
   const globe = creerGlobe(), arbre = creerArbre();
   const ctlG = new OrbitControls(globe.cam, renderer.domElement), ctlA = new OrbitControls(arbre.cam, renderer.domElement);
   ctlG.enableDamping = ctlA.enableDamping = true; ctlG.enablePan = ctlA.enablePan = false;
-  ctlG.minDistance = .0012; ctlG.maxDistance = 3.4; ctlG.rotateSpeed = .5; ctlG.zoomSpeed = .9;
-  ctlA.minDistance = 4; ctlA.maxDistance = 16; ctlA.maxPolarAngle = Math.PI * .45;
-  ctlG.autoRotate = ctlA.autoRotate = !RM; ctlG.autoRotateSpeed = .35; ctlA.autoRotateSpeed = .5;
+  ctlG.rotateSpeed = .5; ctlG.zoomSpeed = .9;
+  ctlA.minDistance = 4; ctlA.maxDistance = 18; ctlA.maxPolarAngle = Math.PI * .45;
+  ctlG.autoRotate = ctlA.autoRotate = !RM; ctlA.autoRotateSpeed = .5;
   [ctlG, ctlA].forEach(c => c.addEventListener('start', () => { c.autoRotate = false; }));
   let mode = 'globe', visible = false, raf = 0, donnees = null;
   const actif = () => mode === 'globe' ? { v: globe, c: ctlG } : { v: arbre, c: ctlA };
@@ -207,8 +249,7 @@ export const creer = (hote, { onOuvrir } = {}) => {
     const { v: vue, c } = actif();
     const enIntro = vue.tick(now, c);
     if (!enIntro) c.update();
-    // Vitesse de zoom adaptée à la distance (globe entier ↔ quelques kilomètres)
-    if (mode === 'globe' && globe.centre) ctlG.zoomSpeed = .9;
+    if (mode === 'globe') bascule();
     renderer.render(vue.scene, vue.cam);
     if (mode === 'globe') placerLabels(globe.marqueurs, globe.cam, m => globe.loin() && !m.agence);
     else placerLabels(arbre.noeuds, arbre.cam);
@@ -221,7 +262,8 @@ export const creer = (hote, { onOuvrir } = {}) => {
   const ray = new THREE.Raycaster(), souris = new THREE.Vector2(); let bas = null;
   renderer.domElement.addEventListener('pointerdown', e => { bas = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (mode !== 'arbre' || !bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 6) return;
+    if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 6) return;
+    if (mode === 'globe') { if (globe.vue() === 'monde') { globe.plonger(ctlG); bascule(); } return; }
     const r = renderer.domElement.getBoundingClientRect(); souris.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(souris, arbre.cam); const hit = ray.intersectObjects(arbre.noeuds.map(n => n.m))[0];
     if (!hit) { info.hidden = true; return; }
@@ -231,9 +273,9 @@ export const creer = (hote, { onOuvrir } = {}) => {
     const bt = info.querySelector('button'); if (bt) bt.onclick = () => onOuvrir && onOuvrir(n.dossier);
   });
   return {
-    maj(d) { donnees = d; globe.maj(d, ctlG, mode === 'globe' ? labels : document.createElement('div')); arbre.maj(d.arbre, ctlA, mode === 'arbre' ? labels : document.createElement('div')); lancer(); },
+    maj(d) { donnees = d; setTimeout(() => { const st = arbre.stats; if (st) leg.innerHTML = `<span class="l-ac"><i></i>Acquis ${st.fait}</span><span class="l-ec"><i></i>En cours ${st.encours}</span><span class="l-av"><i></i>À venir ${st.avenir}</span>`; bascule(); }); globe.maj(d, ctlG, mode === 'globe' ? labels : document.createElement('div')); arbre.maj(d.arbre, ctlA, mode === 'arbre' ? labels : document.createElement('div')); lancer(); },
     mode(m) {
-      if (m === mode) return; mode = m; info.hidden = true; ctlG.enabled = m === 'globe'; ctlA.enabled = m === 'arbre';
+      if (m === mode) return; mode = m; bascule(); info.hidden = true; ctlG.enabled = m === 'globe'; ctlA.enabled = m === 'arbre';
       if (donnees) { labels.innerHTML = ''; (m === 'globe' ? globe : arbre).maj(m === 'globe' ? donnees : donnees.arbre, m === 'globe' ? ctlG : ctlA, labels); }
       lancer();
     }

@@ -24,3 +24,11 @@
 
 @media (max-width:560px){.v3-lab small{display:none}.v3-lab{font-size:11.5px}}
 .v3.sans .v3-top{display:none}
+.v3-go{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);border:1px solid rgb(129 140 248/.5);background:rgb(14 20 40/.8);color:#e6e9f2;border-radius:999px;padding:8px 16px;min-height:40px;font-weight:600;font-size:14px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
+.v3-go:hover{border-color:#818cf8}
+.v3-back{position:absolute;right:12px;top:12px;border:1px solid rgb(129 140 248/.4);background:rgb(14 20 40/.8);color:#e6e9f2;border-radius:6px;padding:6px 12px;min-height:36px;font-weight:600;font-size:13px}
+.v3-go[hidden],.v3-back[hidden],.v3-leg[hidden]{display:none}
+.v3-leg{position:absolute;right:12px;top:12px;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;padding:6px 10px;border-radius:6px;background:rgb(14 20 40/.75);color:#c9cee3;font-size:12px}
+.v3-leg span{display:inline-flex;align-items:center;gap:5px}
+.v3-leg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.v3-leg .l-ac i{background:#818cf8}.v3-leg .l-ec i{background:#38bdf8}.v3-leg .l-av i{background:#4b5577}
