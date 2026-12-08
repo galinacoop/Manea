@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#4338ca" />
-  <title>Manea</title>
+  <title>Manea · logiciel des pompes funèbres</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -13,8 +13,90 @@
   <meta name="apple-mobile-web-app-title" content="Manea" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 </head>
-<body>
-  <div id="app"></div>
-  <script type="module" src="/src/main.js"></script>
+<body data-stage="boot">
+<div id="ancien"></div>
+
+<div id="boot">
+  <div class="glow" aria-hidden="true"></div>
+  <button type="button" id="start" aria-label="Démarrer Manea">
+    <span class="seed" aria-hidden="true"></span>
+    <span class="press">Touchez pour démarrer</span>
+    <span class="bl" aria-hidden="true"><svg viewBox="0 0 120 120"><rect class="sq" x="16" y="16" width="88" height="88" rx="24" fill="#ffffff"/><polygon class="n1" points="40,15 80,15 60,50" fill="#0b0c1f"/><polygon class="n2" points="42,105 42,72 60,88 78,72 78,105" fill="#0b0c1f"/><circle class="rg" cx="60" cy="25" r="5" fill="none" stroke="#22b8e0" stroke-width="2"/><circle class="dt" cx="60" cy="25" r="5" fill="#22b8e0"/></svg></span>
+    <span class="bw" aria-hidden="true"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">n</span><span style="--i:3">e</span><span style="--i:4">a</span></span>
+    <span class="bt">Le logiciel des pompes funèbres</span>
+  </button>
+</div>
+
+<div id="login">
+  <canvas id="lbg" aria-hidden="true"></canvas>
+  <div class="lcard">
+    <div class="lbrand"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="16" y="16" width="88" height="88" rx="24" style="fill:var(--brand)"/><polygon points="40,12 80,12 60,50" style="fill:var(--bg)"/><polygon points="42,108 42,72 60,88 78,72 78,108" style="fill:var(--bg)"/><circle cx="60" cy="25" r="5" style="fill:var(--cyan)"/></svg><b>Manea</b></div>
+    <div><h1>Connexion</h1><p class="mute small">Accédez à l'espace de votre agence.</p></div>
+    <form id="loginF" novalidate>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <label class="fi">Adresse e-mail<input id="l-e" type="email" autocomplete="username" inputmode="email" placeholder="prenom@agence.fr" required></label>
+        <label class="fi">Mot de passe<span class="pw"><input id="l-p" type="password" autocomplete="current-password" required><button type="button" id="l-eye" aria-pressed="false">Afficher</button></span></label>
+        <p class="lerr" id="l-err" role="alert"></p>
+        <div class="lrow"><span></span><button type="button" class="link" id="l-forgot">Mot de passe oublié ?</button></div>
+        <button type="submit" class="btn main lgo" id="l-go">Se connecter</button>
+      </div>
+    </form>
+    <details class="demo">
+      <summary>Comptes de démonstration</summary>
+      <h2>Agence de test</h2>
+      <p id="l-hint">Touchez un compte de l'agence de test pour remplir l'adresse e-mail.</p>
+      <div id="l-acc" style="display:flex;flex-direction:column;gap:8px"></div>
+    </details>
+  </div>
+</div>
+
+<aside id="side" aria-label="Menu principal">
+  <div class="brand">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="16" y="16" width="88" height="88" rx="24" style="fill:currentColor"/><polygon points="40,12 80,12 60,50" style="fill:var(--brand)"/><polygon points="42,108 42,72 60,88 78,72 78,108" style="fill:var(--brand)"/><circle cx="60" cy="25" r="5" style="fill:var(--cyan)"/></svg>
+    <div><b>Manea</b><small></small></div>
+  </div>
+  <nav id="snav" aria-label="Sections"></nav>
+  <div id="sfoot"></div>
+</aside>
+<div id="rot" role="alert"><div><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5"/><path d="M29 46h6"/><path d="M52 22a14 14 0 0 1 0 20"/><path d="M48 40l4 3 3-4"/></svg><b>Tourne ton téléphone</b><p>Manea s'utilise en vertical sur téléphone.</p></div></div>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="16" y="16" width="88" height="88" rx="24" style="fill:currentColor"/><polygon points="40,12 80,12 60,50" style="fill:var(--brand)"/><polygon points="42,108 42,72 60,88 78,72 78,108" style="fill:var(--brand)"/><circle cx="60" cy="25" r="5" style="fill:var(--cyan)"/></svg>
+    <div><b>Manea</b><small></small></div>
+  </div>
+  <div class="hr" id="hdr-r"></div>
+</header>
+<dialog id="set" class="side" aria-labelledby="set-t">
+  <div class="sh"><h2 id="set-t">Paramètres</h2><button type="button" class="x" id="set-x" aria-label="Fermer les paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sb" id="set-b"></div>
+</dialog>
+<div class="offb" id="offb" role="status" hidden><i aria-hidden="true"></i><span id="offt"></span></div>
+<dialog id="find" class="find" aria-label="Recherche">
+  <div class="fq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="fq" type="search" autocomplete="off" placeholder="Rechercher : Delmas, Karim demain, carte…" aria-label="Rechercher" aria-controls="fr"><button type="button" class="x" id="find-x" aria-label="Fermer la recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fr" id="fr" role="listbox" aria-label="Résultats"></div>
+  <div class="ftip"><span><span class="kbd">↑</span> <span class="kbd">↓</span> pour choisir</span><span><span class="kbd">Entrée</span> pour ouvrir</span><span>Essaie « demain », un prénom ou « nouveau rendez-vous »</span></div>
+</dialog>
+<dialog id="notif" class="side" aria-labelledby="notif-t">
+  <div class="sh"><h2 id="notif-t">Notifications</h2><button type="button" class="x" id="notif-x" aria-label="Fermer les notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sb" id="notif-b"></div>
+</dialog>
+<dialog id="r1" class="side wide" aria-labelledby="r1-t">
+  <div class="sh"><h2 id="r1-t">Rendez-vous famille (R1)</h2><button type="button" class="x" id="r1-x" aria-label="Fermer le rendez-vous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <nav class="stp" id="r1-s" aria-label="Étapes du rendez-vous"></nav>
+  <div class="sb" id="r1-b"></div>
+  <div class="rbar" id="r1-n"></div>
+</dialog>
+<dialog id="doc" class="side wide" aria-labelledby="doc-t">
+  <div class="sh"><h2 id="doc-t">Document</h2><button type="button" class="x" id="doc-x" aria-label="Fermer le document"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sb" id="doc-b"></div>
+  <div class="rbar"><span class="mute small"></span><button type="button" class="btn main" id="doc-p">Imprimer ou enregistrer en PDF</button></div>
+</dialog>
+<p class="note" id="l-note">Agence de test : l'équipe et les défunts sont fictifs.</p>
+
+<main id="app" class="wrap"></main>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Annuler</button></div>
+
+
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
