@@ -1,0 +1,10 @@
+// Mise en ligne de Manea sur Cloudflare (Workers, fichiers statiques).
+// main : `npx wrangler deploy` (site en ligne). Autres branches : `npx wrangler preview` (aperçu, besoin du bloc previews).
+{
+  "name": "manea",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  },
+  "previews": {}
+}
