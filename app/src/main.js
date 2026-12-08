@@ -6,6 +6,7 @@ import "./style.css";
 import { supabase } from "./supabase.js";
 import { ecranConnexion, ecranNouveauMotDePasse } from "./connexion.js";
 import { ecranAdmin } from "./admin.js";
+import { ecranAgence } from "./agence.js";
 import { el, vider, logo } from "./outils.js";
 
 const racine = document.getElementById("app");
@@ -14,55 +15,52 @@ const racine = document.getElementById("app");
 // on le note avant que la bibliothèque ne nettoie l'adresse.
 const arriveePourMotDePasse = /type=(invite|recovery)/.test(location.hash) || location.hash === "#nouveau-mot-de-passe";
 
+let tour = 0;
 async function afficher() {
+  const t = ++tour;
   const { data: { session } } = await supabase.auth.getSession();
-  vider(racine);
-
-  if (!session) return racine.append(ecranConnexion());
-  if (arriveePourMotDePasse && !sessionStorage.getItem("mdp-choisi")) {
-    return racine.append(ecranNouveauMotDePasse(() => {
+  let ecran;
+  if (!session) ecran = ecranConnexion();
+  else if (arriveePourMotDePasse && !sessionStorage.getItem("mdp-choisi")) {
+    ecran = ecranNouveauMotDePasse(() => {
       sessionStorage.setItem("mdp-choisi", "1");
       history.replaceState(null, "", location.pathname);
       afficher();
-
-// Appli installable sur téléphone (seulement sur le site en ligne, pas en développement)
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
-}
-    }));
+    });
+  } else {
+    const { data: estAdmin } = await supabase.rpc("suis_je_admin");
+    if (t !== tour) return;
+    ecran = estAdmin === true ? await ecranAdmin(session, deconnexion) : await espaceAgence(session);
   }
-
-  const { data: estAdmin } = await supabase.rpc("suis_je_admin");
-  if (estAdmin === true) return racine.append(await ecranAdmin(session, deconnexion));
-  racine.append(await ecranAgence(session));
+  if (t !== tour) { ecran.arreter?.(); return; }
+  racine.firstChild?.arreter?.();
+  vider(racine);
+  racine.append(ecran);
 }
 
-// Pour l'instant, l'espace agence n'affiche qu'un accueil : l'appli métier arrive ensuite.
-async function ecranAgence(session) {
-  const { data: profil } = await supabase
-    .from("profils").select("nom_complet, role, actif, agences(nom, ville)")
+// Compte d'agence : l'appli de l'agence (accueil, dossiers…)
+async function espaceAgence(session) {
+  const { data: profil, error } = await supabase
+    .from("profils").select("nom_complet, metier, role, actif, agence_id, agences(nom, ville)")
     .eq("id", session.user.id).maybeSingle();
-  const nomAgence = profil?.agences ? `${profil.agences.nom}${profil.agences.ville ? " (" + profil.agences.ville + ")" : ""}` : "aucune agence";
-  return el("div", { class: "page centre" },
-    el("div", { class: "carte" },
-      logo(),
-      el("h1", {}, `Bonjour ${profil?.nom_complet || ""}`.trim()),
-      el("p", { class: "doux" }, `Agence : ${nomAgence}`),
-      el("p", { class: "doux" }, "Ton compte est prêt. L'appli de l'agence arrive très bientôt ici."),
-      el("button", { class: "bouton secondaire", onclick: deconnexion }, "Se déconnecter"),
-    ),
-  );
+  if (error || !profil || !profil.agence_id || !profil.actif) {
+    return el("div", { class: "page centre" },
+      el("div", { class: "carte" },
+        logo(),
+        el("h1", {}, "Compte pas encore prêt"),
+        el("p", { class: "doux" }, error ? "Impossible de charger ton compte. Vérifie ta connexion internet." : "Ton compte n'est rattaché à aucune agence. Contacte Manea."),
+        el("button", { class: "bouton secondaire", onclick: deconnexion }, "Se déconnecter"),
+      ),
+    );
+  }
+  return ecranAgence(session, profil, deconnexion);
 }
 
 async function deconnexion() {
   await supabase.auth.signOut();
+  history.replaceState(null, "", location.pathname);
   sessionStorage.removeItem("mdp-choisi");
   afficher();
-
-// Appli installable sur téléphone (seulement sur le site en ligne, pas en développement)
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
-}
 }
 
 supabase.auth.onAuthStateChange((evenement) => {
